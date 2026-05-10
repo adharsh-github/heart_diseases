@@ -1,0 +1,80 @@
+library(ggplot2)
+library(pROC)
+
+data <- read.csv("heart.csv")
+
+str(data)
+summary(data)
+
+data$target <- as.factor(data$target)
+
+model <- glm(target ~ age + trestbps + chol + thalach + exang + oldpeak,
+             data = data,
+             family = "binomial")
+
+summary(model)
+
+odds_ratios <- exp(coef(model))
+print(odds_ratios)
+
+pred <- predict(model, type = "response")
+
+pred_class_05 <- ifelse(pred > 0.5, 1, 0)
+
+pred_class_03 <- ifelse(pred > 0.3, 1, 0)
+
+cat("\n--- Confusion Matrix (0.5 Threshold) ---\n")
+print(table(Predicted = pred_class_05, Actual = data$target))
+
+cat("\nAccuracy (0.5):\n")
+print(mean(pred_class_05 == data$target))
+
+cat("\n--- Confusion Matrix (0.3 Threshold) ---\n")
+print(table(Predicted = pred_class_03, Actual = data$target))
+
+cat("\nAccuracy (0.3):\n")
+print(mean(pred_class_03 == data$target))
+roc_obj <- roc(as.numeric(as.character(data$target)), pred)
+
+cat("\nAUC:\n")
+print(auc(roc_obj))
+
+if (!dir.exists("graphs")) {
+  dir.create("graphs")
+}
+
+
+# Age Distribution
+p1 <- ggplot(data, aes(x = age, fill = target)) +
+  geom_histogram(binwidth = 5, alpha = 0.6, position = "identity") +
+  labs(title = "Age Distribution by Heart Disease Status")
+ggsave("graphs/age_plot.png", plot = p1)
+
+# Cholesterol
+p2 <- ggplot(data, aes(x = chol, fill = target)) +
+  geom_histogram(binwidth = 20, alpha = 0.6, position = "identity") +
+  labs(title = "Cholesterol vs Heart Disease")
+ggsave("graphs/chol_plot.png", plot = p2)
+
+# Max Heart Rate
+p3 <- ggplot(data, aes(x = thalach, fill = target)) +
+  geom_histogram(binwidth = 10, alpha = 0.6, position = "identity") +
+  labs(title = "Max Heart Rate vs Heart Disease")
+ggsave("graphs/thalach_plot.png", plot = p3)
+
+# Oldpeak
+p4 <- ggplot(data, aes(x = oldpeak, fill = target)) +
+  geom_histogram(binwidth = 0.5, alpha = 0.6, position = "identity") +
+  labs(title = "ST Depression (Oldpeak) vs Heart Disease")
+ggsave("graphs/oldpeak_plot.png", plot = p4)
+
+# Exercise-Induced Angina
+p5 <- ggplot(data, aes(x = exang, fill = target)) +
+  geom_bar(position = "dodge") +
+  labs(title = "Exercise-Induced Angina vs Heart Disease")
+ggsave("graphs/exang_plot.png", plot = p5)
+
+# ROC Curve Save
+png("graphs/roc_curve.png")
+plot(roc_obj, main = "ROC Curve for Heart Disease Model")
+dev.off()
